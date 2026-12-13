@@ -1,6 +1,6 @@
 # bend-mathlib: lemma index
 
-Every lemma of bend-mathlib with its statement, checked with `bend 2.0.40`.
+Every lemma of bend-mathlib with its statement, checked with `bend 2.0.41`.
 
 Rewriting: `%e : P` replaces the right side of `e` with its left side, so `name` expands the simple
 side into the compound one and `name_sym` simplifies the compound side.
