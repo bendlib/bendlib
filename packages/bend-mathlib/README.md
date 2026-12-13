@@ -1,6 +1,6 @@
 # bend-mathlib
 
-Machine-checked lemmas for Bend 2, checked with `bend 2.0.40`: 491 lemmas, 360 generated
+Machine-checked lemmas for Bend 2, checked with `bend 2.0.41`: 491 lemmas, 360 generated
 `_sym` twins, 6 predicates and 39 typed defs (theorems stated by their type, and the
 functions they are about). Import a module instead of re-proving a basic fact; every statement is
 locked, so a later version never changes one you use.

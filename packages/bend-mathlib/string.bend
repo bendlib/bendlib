@@ -1,5 +1,5 @@
 # bend-mathlib/string.bend: String append, reverse and length, and comparison.
-# Comparison descends String.eq -> String.order -> String.cmp -> Char.cmp -> U32.cmp -> Word.cmp.
+# Comparison descends String.eq -> Char.is_eq -> U32.is_eq -> Word.cmp and String.cmp -> Char.cmp -> U32.cmp -> Word.cmp.
 import Base
 import ./nat.bend as MNat
 import ./bool.bend as MBool
@@ -183,78 +183,20 @@ law cmp_refl:
 def cmp_refl(s):
   Equal.sym((String & String) & Cmp, ((s, s), EQ{}), String.cmp(s, s), internal_cmp_refl(s))
 
-# Base 2.0.38 defines String.order directly, not through String.cmp (PLAN F39); these prove the two agree.
-def internal_order_go_lt(a: String, b: String) -> {String.order.go(a, b, LT{}) == LT{} : Cmp}:
-  match a b:
-    case SNil{} SNil{}:
-      {==}
-    case SNil{} SCon{h, t}:
-      {==}
-    case SCon{h, t} SNil{}:
-      {==}
-    case SCon{Chr{x}, t1} SCon{Chr{y}, t2}:
-      {==}
-
-def internal_order_go_gt(a: String, b: String) -> {String.order.go(a, b, GT{}) == GT{} : Cmp}:
-  match a b:
-    case SNil{} SNil{}:
-      {==}
-    case SNil{} SCon{h, t}:
-      {==}
-    case SCon{h, t} SNil{}:
-      {==}
-    case SCon{Chr{x}, t1} SCon{Chr{y}, t2}:
-      {==}
-
-def internal_cmp_rec_snd(h1: Char, h2: Char, rr: (String & String) & Cmp) -> {Pair.snd(String & String, Cmp, String.cmp.rec(h1, h2, rr)) == Pair.snd(String & String, Cmp, rr) : Cmp}:
-  match rr:
-    case (ts, r):
-      match ts:
-        case (t1, t2):
-          {==}
-
-def internal_order_step(+t1: String, +t2: String, h1: Char, h2: Char, c: Cmp, ih: {String.order.go(t1, t2, EQ{}) == Pair.snd(String & String, Cmp, String.cmp(t1, t2)) : Cmp}) -> {String.order.go(t1, t2, c) == Pair.snd(String & String, Cmp, String.cmp.fin(t1, t2, ((h1, h2), c))) : Cmp}:
-  match c:
-    case LT{}:
-      internal_order_go_lt(t1, t2)
-    case EQ{}:
-      Equal.trans(Cmp, String.order.go(t1, t2, EQ{}), Pair.snd(String & String, Cmp, String.cmp(t1, t2)), Pair.snd(String & String, Cmp, String.cmp.rec(h1, h2, String.cmp(t1, t2))), ih, Equal.sym(Cmp, Pair.snd(String & String, Cmp, String.cmp.rec(h1, h2, String.cmp(t1, t2))), Pair.snd(String & String, Cmp, String.cmp(t1, t2)), internal_cmp_rec_snd(h1, h2, String.cmp(t1, t2))))
-    case GT{}:
-      internal_order_go_gt(t1, t2)
-
-def internal_order_cmp_go(+a: String, +b: String) -> {String.order(a, b) == Pair.snd(String & String, Cmp, String.cmp(a, b)) : Cmp}:
-  match a b:
-    case SNil{} SNil{}:
-      {==}
-    case SNil{} SCon{h, t}:
-      {==}
-    case SCon{h, t} SNil{}:
-      {==}
-    case SCon{Chr{x}, t1} SCon{Chr{y}, t2}:
-      internal_order_step(t1, t2, Chr{x}, Chr{y}, U32.cmp(x, y), internal_order_cmp_go(t1, t2))
-
-# Proofs about String.eq unfold String.order only through this.
-def internal_order_cmp(+a: String, +b: String) -> {Pair.snd(String & String, Cmp, String.cmp(a, b)) == String.order(a, b) : Cmp}:
-  Equal.sym(Cmp, String.order(a, b), Pair.snd(String & String, Cmp, String.cmp(a, b)), internal_order_cmp_go(a, b))
-
-def internal_eq_true_cmp(+a: String, +b: String, h: {String.eq(a, b) == True{} : Bool}) -> {Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp(a, b))) == True{} : Bool}:
-  %Equal.sym(Cmp, Pair.snd(String & String, Cmp, String.cmp(a, b)), String.order(a, b), internal_order_cmp(a, b)) : {Cmp.is_eq(_) == True{} : Bool}
-  h
-
-def internal_cmp_true_eq(+a: String, +b: String, h: {Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp(a, b))) == True{} : Bool}) -> {String.eq(a, b) == True{} : Bool}:
-  %internal_order_cmp(a, b) : {Cmp.is_eq(_) == True{} : Bool}
-  h
-
 # Every string is equal to itself under String.eq.
 law eq_refl:
   for s: String
   {String.eq(s, s) == True{} : Bool}
 
 def eq_refl(s):
-  +s = s
-  %internal_order_cmp(s, s) : {Cmp.is_eq(_) == True{} : Bool}
-  %internal_cmp_refl(s) : {Cmp.is_eq(Pair.snd(String & String, Cmp, _)) == True{} : Bool}
-  {==}
+  match s:
+    case SNil{}:
+      {==}
+    case SCon{h, t}:
+      match h:
+        case Chr{x}:
+          %internal_u32_cmp_refl(x) : {String.eq.go(t, t, Cmp.is_eq(_)) == True{} : Bool}
+          eq_refl(t)
 
 def internal_fin_head(ab: Bool, bb: Bool, c: Cmp, h: {Cmp.is_eq(Word.cmp.fin(ab, bb, c)) == True{} : Bool}) -> {ab == bb : Bool}:
   match c:
@@ -313,24 +255,13 @@ def char_eq_of_is_eq(a, b, h):
       %u32_eq_of_is_eq(x, y, h) : {Chr{x} == Chr{_} : Char}
       {==}
 
-def internal_rec_is_eq(h1: Char, h2: Char, rr: (String & String) & Cmp) -> {Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp.rec(h1, h2, rr))) == Cmp.is_eq(Pair.snd(String & String, Cmp, rr)) : Bool}:
-  match rr:
-    case ((a, b), c):
-      {==}
-
-def internal_is_eq_of(c: Cmp, +d: Cmp, e: {c == d : Cmp}, h: {Cmp.is_eq(c) == True{} : Bool}) -> {Cmp.is_eq(d) == True{} : Bool}:
-  %e : {Cmp.is_eq(_) == True{} : Bool}
-  h
-
-def internal_step(+x: U32, +y: U32, +t1: String, +t2: String, c: Cmp, ec: {c == U32.cmp(x, y) : Cmp}, h: {Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp.fin(t1, t2, ((Chr{x}, Chr{y}), c)))) == True{} : Bool}, ih: {Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp(t1, t2))) == True{} : Bool} -> {t1 == t2 : String}) -> {SCon{Chr{x}, t1} == SCon{Chr{y}, t2} : String}:
-  match c:
-    case LT{}:
-      Empty.absurd({SCon{Chr{x}, t1} == SCon{Chr{y}, t2} : String}, internal_false_ne_true(h))
-    case GT{}:
-      Empty.absurd({SCon{Chr{x}, t1} == SCon{Chr{y}, t2} : String}, internal_false_ne_true(h))
-    case EQ{}:
-      %u32_eq_of_is_eq(x, y, internal_is_eq_of(EQ{}, U32.cmp(x, y), ec, {==})) : {SCon{Chr{x}, t1} == SCon{Chr{_}, t2} : String}
-      %ih(Equal.trans(Bool, Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp(t1, t2))), Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp.rec(Chr{x}, Chr{y}, String.cmp(t1, t2)))), True{}, Equal.sym(Bool, Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp.rec(Chr{x}, Chr{y}, String.cmp(t1, t2)))), Cmp.is_eq(Pair.snd(String & String, Cmp, String.cmp(t1, t2))), internal_rec_is_eq(Chr{x}, Chr{y}, String.cmp(t1, t2))), h)) : {SCon{Chr{x}, t1} == SCon{Chr{x}, _} : String}
+def internal_eq_go_step(h1: Char, h2: Char, -t1: String, -t2: String, same: Bool, es: {same == Char.is_eq(h1, h2) : Bool}, h: {String.eq.go(t1, t2, same) == True{} : Bool}, ih: {String.eq(t1, t2) == True{} : Bool} -> {t1 == t2 : String}) -> {SCon{h1, t1} == SCon{h2, t2} : String}:
+  match same:
+    case False{}:
+      Empty.absurd({SCon{h1, t1} == SCon{h2, t2} : String}, internal_false_ne_true(h))
+    case True{}:
+      %char_eq_of_is_eq(h1, h2, Equal.sym(Bool, True{}, Char.is_eq(h1, h2), es)) : {SCon{h1, t1} == SCon{_, t2} : String}
+      %ih(h) : {SCon{h1, t1} == SCon{h1, _} : String}
       {==}
 
 # Two strings that String.eq calls equal are equal.
@@ -348,8 +279,8 @@ def eq_of_eq_true(a, b, h):
       Empty.absurd({SNil{} == SCon{x, t} : String}, internal_false_ne_true(h))
     case SCon{x, t} SNil{}:
       Empty.absurd({SCon{x, t} == SNil{} : String}, internal_false_ne_true(h))
-    case SCon{Chr{+x}, +t1} SCon{Chr{+y}, +t2}:
-      internal_step(x, y, t1, t2, U32.cmp(x, y), {==}, internal_eq_true_cmp(SCon{Chr{x}, t1}, SCon{Chr{y}, t2}, h), hh => eq_of_eq_true(t1, t2, internal_cmp_true_eq(t1, t2, hh)))
+    case SCon{+h1, t1} SCon{+h2, t2}:
+      internal_eq_go_step(h1, h2, t1, t2, Char.is_eq(h1, h2), {==}, h, hh => eq_of_eq_true(t1, t2, hh))
 
 def internal_length_reverse_go(s: String, -acc: String) -> {Nat.add(String.length(s), String.length(acc)) == String.length(String.reverse.go(s, acc)) : Nat}:
   match s:
